@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Калькулятор">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Калькулятор</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #000;
+      color: #fff;
+      --orange: #ff9f0a;
+      --button: #333;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #000;
+      overscroll-behavior: none;
+    }
+
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    .calculator {
+      width: min(100%, 520px);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: max(8px, var(--safe-top)) 18px max(12px, var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .display {
+      flex: 1 1 34%;
+      min-height: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      overflow: hidden;
+      padding: 0 8px 8px;
+      color: #fff;
+      font-size: clamp(52px, 14vw, 96px);
+      font-weight: 300;
+      letter-spacing: -0.055em;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .keypad {
+      flex: 1 1 66%;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(0, 1fr));
+      gap: clamp(8px, 2.4vw, 14px);
+      padding-bottom: 2px;
+    }
+
+    .key {
+      min-width: 0;
+      min-height: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--button);
+      display: grid;
+      place-items: center;
+      padding: 0;
+      font-size: clamp(25px, 8vw, 38px);
+      font-weight: 400;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .key:active { filter: brightness(1.35); }
+    .key.operator { background: var(--orange); font-size: clamp(30px, 9vw, 44px); }
+    .key.operator.selected { background: #fff; color: var(--orange); }
+    .key.utility { background: #a5a5a5; color: #000; font-size: clamp(22px, 6.5vw, 30px); }
+    .key.zero { grid-column: span 2; border-radius: 999px; justify-content: flex-start; padding-left: 11%; }
+
+    .vault {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: none;
+      flex-direction: column;
+      padding: max(8px, var(--safe-top)) 16px max(10px, var(--safe-bottom));
+      background: #000;
+    }
+
+    .vault.open { display: flex; }
+
+    .vault-bar {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #292929;
+    }
+
+    .tabs { display: flex; align-items: center; gap: clamp(10px, 3.2vw, 20px); }
+    .tab, .icon-button, .action-button, .bottom-button {
+      border: 0;
+      background: transparent;
+      padding: 8px 0;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tab { color: #888; font-size: clamp(12px, 3.5vw, 15px); }
+    .tab.active { color: #fff; }
+    .icon-button { min-width: 34px; font-size: 28px; line-height: 1; text-align: center; }
+
+    .vault-grid {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      display: grid;
+      align-content: start;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      padding-top: 12px;
+    }
+
+    .vault-tile {
+      aspect-ratio: 1;
+      min-width: 0;
+      overflow: hidden;
+      border: 0;
+      border-bottom: 1px solid #252525;
+      background: #050505;
+      color: #aaa;
+      display: grid;
+      place-items: center;
+      padding: 8px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .vault-tile img, .vault-tile video { width: 100%; height: 100%; object-fit: cover; }
+    .tile-symbol { font-size: 32px; }
+    .tile-name {
+      width: 100%;
+      overflow: hidden;
+      color: #aaa;
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .vault-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #292929;
+    }
+
+    .bottom-button {
+      min-height: 46px;
+      border: 1px solid #343434;
+      color: #eee;
+      font-size: 16px;
+    }
+
+    .editor, .viewer {
+      position: absolute;
+      inset: max(8px, var(--safe-top)) 16px max(10px, var(--safe-bottom));
+      z-index: 3;
+      display: none;
+      flex-direction: column;
+      background: #000;
+    }
+
+    .editor.open, .viewer.open { display: flex; }
+
+    .editor-fields {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 18px;
+    }
+
+    .editor input, .editor textarea {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid #292929;
+      border-radius: 0;
+      outline: 0;
+      background: transparent;
+      color: #fff;
+      padding: 12px 2px;
+      font-size: 17px;
+    }
+
+    .editor textarea { flex: 1; resize: none; border: 1px solid #292929; padding: 12px; }
+
+    .editor-footer, .viewer-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      border-top: 1px solid #292929;
+      padding-top: 10px;
+    }
+
+    .action-button { color: #eee; font-size: 15px; }
+    .action-button.danger { color: #ff453a; }
+
+    .viewer-content {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+      padding: 14px 0;
+    }
+
+    .viewer-content img, .viewer-content video { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .viewer-content pre { width: 100%; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-family: inherit; font-size: 16px; line-height: 1.5; }
+    .viewer-content .file-name { max-width: 100%; overflow-wrap: anywhere; color: #ddd; text-align: center; }
+    .notice { position: absolute; left: 16px; right: 16px; bottom: calc(76px + var(--safe-bottom)); color: #ff6961; text-align: center; font-size: 14px; }
+    .hidden-input { display: none; }
+
+    @media (max-height: 620px) {
+      .calculator { gap: 7px; padding-top: max(4px, var(--safe-top)); }
+      .keypad { gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="calculator" id="calculator" aria-label="Калькулятор">
+    <output class="display" id="display" aria-live="polite">0</output>
+    <div class="keypad" id="keypad">
+      <button class="key utility" data-action="clear" aria-label="Очистить">AC</button>
+      <button class="key utility" data-action="sign" aria-label="Сменить знак">+/−</button>
+      <button class="key utility" data-action="percent" aria-label="Процент">%</button>
+      <button class="key operator" data-operator="/" aria-label="Деление">÷</button>
+      <button class="key" data-digit="7">7</button>
+      <button class="key" data-digit="8">8</button>
+      <button class="key" data-digit="9">9</button>
+      <button class="key operator" data-operator="*" aria-label="Умножение">×</button>
+      <button class="key" data-digit="4">4</button>
+      <button class="key" data-digit="5">5</button>
+      <button class="key" data-digit="6">6</button>
+      <button class="key operator" data-operator="-" aria-label="Вычитание">−</button>
+      <button class="key" data-digit="1">1</button>
+      <button class="key" data-digit="2">2</button>
+      <button class="key" data-digit="3">3</button>
+      <button class="key operator" data-operator="+" aria-label="Сложение">+</button>
+      <button class="key zero" data-digit="0">0</button>
+      <button class="key" data-action="decimal" aria-label="Запятая">,</button>
+      <button class="key operator" data-action="equals" aria-label="Равно">=</button>
+    </div>
+  </main>
+
+  <section class="vault" id="vault" aria-hidden="true">
+    <div class="vault-bar">
+      <nav class="tabs" id="tabs" aria-label="Категории">
+        <button class="tab active" data-filter="all">Все</button>
+        <button class="tab" data-filter="photo">Фото</button>
+        <button class="tab" data-filter="video">Видео</button>
+        <button class="tab" data-filter="note">Записи</button>
+        <button class="tab" data-filter="file">Файлы</button>
+      </nav>
+      <button class="icon-button" id="closeVault" aria-label="Закрыть">×</button>
+    </div>
+    <div class="vault-grid" id="vaultGrid"></div>
+    <div class="vault-actions">
+      <button class="bottom-button" id="chooseFiles">Файлы</button>
+      <button class="bottom-button" id="newNote">Запись</button>
+    </div>
+    <input class="hidden-input" id="fileInput" type="file" multiple>
+
+    <div class="editor" id="editor">
+      <div class="vault-bar">
+        <button class="icon-button" id="cancelEditor" aria-label="Закрыть">‹</button>
+        <button class="icon-button" id="saveNote" aria-label="Сохранить">✓</button>
+      </div>
+      <div class="editor-fields">
+        <input id="noteTitle" type="text" maxlength="160" aria-label="Название">
+        <textarea id="noteText" aria-label="Текст"></textarea>
+      </div>
+      <div class="editor-footer">
+        <button class="action-button" id="cancelEditorText">Отмена</button>
+        <button class="action-button" id="saveNoteText">Сохранить</button>
+      </div>
+    </div>
+
+    <div class="viewer" id="viewer">
+      <div class="vault-bar">
+        <button class="icon-button" id="backViewer" aria-label="Назад">‹</button>
+        <div class="viewer-actions">
+          <button class="action-button" id="viewerPrimary">Скачать</button>
+          <button class="action-button danger" id="deleteItem">Удалить</button>
+        </div>
+      </div>
+      <div class="viewer-content" id="viewerContent"></div>
+    </div>
+    <div class="notice" id="notice" role="status"></div>
+  </section>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const display = document.getElementById('display');
+      const keypad = document.getElementById('keypad');
+      const calculator = document.getElementById('calculator');
+      const vault = document.getElementById('vault');
+      const grid = document.getElementById('vaultGrid');
+      const editor = document.getElementById('editor');
+      const viewer = document.getElementById('viewer');
+      const notice = document.getElementById('notice');
+      const dbName = 'calculator-vault';
+      const storeName = 'entries';
+      const metaName = 'meta';
+      let shown = '0';
+      let accumulator = null;
+      let pendingOperator = null;
+      let replaceNext = false;
+      let justEvaluated = false;
+      let zeroSequence = 0;
+      let database;
+      let cryptoKey;
+      let records = [];
+      let activeFilter = 'all';
+      let activeRecord = null;
+      let editingId = null;
+      let deleteArmed = false;
+      let objectUrls = [];
+      let noticeTimer;
+
+      function setDisplay(value) {
+        shown = value;
+        display.textContent = value;
+        const max = value.length > 9 ? 54 : value.length > 7 ? 66 : 96;
+        display.style.fontSize = `min(${max}px, ${14 - Math.max(0, value.length - 7) * 0.65}vw)`;
+      }
+
+      function formatted(number) {
+        if (!Number.isFinite(number)) return 'Error';
+        const clean = Math.abs(number) < 1e-12 ? 0 : Number(number.toPrecision(12));
+        const text = String(clean);
+        return text.length > 13 ? clean.toExponential(6).replace('.', ',') : text.replace('.', ',');
+      }
+
+      function valueOfDisplay() {
+        return Number(shown.replace(',', '.'));
+      }
+
+      function calculate(left, right, operator) {
+        if (operator === '+') return left + right;
+        if (operator === '-') return left - right;
+        if (operator === '*') return left * right;
+        if (operator === '/') return right === 0 ? NaN : left / right;
+        return right;
+      }
+
+      function clearCalculator() {
+        accumulator = null;
+        pendingOperator = null;
+        replaceNext = false;
+        justEvaluated = false;
+        zeroSequence = 0;
+        setDisplay('0');
+        keypad.querySelectorAll('.operator').forEach(button => button.classList.remove('selected'));
+      }
+
+      function enterDigit(digit) {
+        if (digit === '0' && shown === '0' && !pendingOperator && !replaceNext && !justEvaluated) {
+          zeroSequence += 1;
+        } else {
+          zeroSequence = 0;
+        }
+        if (justEvaluated && !pendingOperator) {
+          shown = digit;
+          justEvaluated = false;
+        } else if (replaceNext || shown === 'Error') {
+          shown = digit;
+          replaceNext = false;
+        } else if (shown === '0') {
+          shown = digit;
+        } else if (shown.replace('-', '').replace(',', '').length < 15) {
+          shown += digit;
+        }
+        setDisplay(shown);
+      }
+
+      function decimal() {
+        zeroSequence = 0;
+        if (justEvaluated && !pendingOperator) {
+          shown = '0';
+          justEvaluated = false;
+        }
+        if (replaceNext || shown === 'Error') {
+          shown = '0';
+          replaceNext = false;
+        }
+        if (!shown.includes(',')) shown += ',';
+        setDisplay(shown);
+      }
+
+      function chooseOperator(operator) {
+        if (operator === '-' && zeroSequence === 4) {
+          zeroSequence = 0;
+          openVault();
+          return;
+        }
+        zeroSequence = 0;
+        if (shown === 'Error') clearCalculator();
+        const current = valueOfDisplay();
+        if (pendingOperator && !replaceNext) {
+          const result = calculate(accumulator, current, pendingOperator);
+          setDisplay(formatted(result));
+          if (!Number.isFinite(result)) {
+            clearCalculator();
+            setDisplay('Error');
+            return;
+          }
+          accumulator = result;
+        } else {
+          accumulator = current;
+        }
+        pendingOperator = operator;
+        replaceNext = true;
+        justEvaluated = false;
+        keypad.querySelectorAll('.operator').forEach(button => button.classList.toggle('selected', button.dataset.operator === operator));
+      }
+
+      function equals() {
+        zeroSequence = 0;
+        if (!pendingOperator || replaceNext) return;
+        const result = calculate(accumulator, valueOfDisplay(), pendingOperator);
+        pendingOperator = null;
+        accumulator = null;
+        replaceNext = true;
+        justEvaluated = true;
+        keypad.querySelectorAll('.operator').forEach(button => button.classList.remove('selected'));
+        setDisplay(formatted(result));
+      }
+
+      function handleAction(action) {
+        if (action !== 'none') zeroSequence = 0;
+        if (action === 'clear') clearCalculator();
+        if (action === 'decimal') decimal();
+        if (action === 'equals') equals();
+        if (action === 'sign' && shown !== '0' && shown !== 'Error') setDisplay(shown.startsWith('-') ? shown.slice(1) : `-${shown}`);
+        if (action === 'percent' && shown !== 'Error') setDisplay(formatted(valueOfDisplay() / 100));
+      }
+
+      keypad.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.dataset.digit !== undefined) enterDigit(button.dataset.digit);
+        else if (button.dataset.operator) chooseOperator(button.dataset.operator);
+        else handleAction(button.dataset.action);
+      });
+
+      document.addEventListener('keydown', event => {
+        if (vault.classList.contains('open')) return;
+        if (/^[0-9]$/.test(event.key)) enterDigit(event.key);
+        else if (event.key === ',' || event.key === '.') decimal();
+        else if (event.key === '+') chooseOperator('+');
+        else if (event.key === '-') chooseOperator('-');
+        else if (event.key === '*') chooseOperator('*');
+        else if (event.key === '/') chooseOperator('/');
+        else if (event.key === 'Enter' || event.key === '=') equals();
+        else if (event.key === 'Backspace' || event.key === 'Escape') clearCalculator();
+        else if (event.key === '%') handleAction('percent');
+      });
+
+      function showNotice(message) {
+        notice.textContent = message;
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3500);
+      }
+
+      function openDatabase() {
+        if (database) return Promise.resolve(database);
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(dbName, 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
+            if (!db.objectStoreNames.contains(metaName)) db.createObjectStore(metaName);
+          };
+          request.onsuccess = () => { database = request.result; resolve(database); };
+          request.onerror = () => reject(request.error || new Error('Не удалось открыть хранилище'));
+        });
+      }
+
+      function transaction(store, mode, action) {
+        return new Promise((resolve, reject) => {
+          const tx = database.transaction(store, mode);
+          const request = action(tx.objectStore(store));
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('Ошибка хранилища'));
+          tx.onabort = () => reject(tx.error || new Error('Операция отменена'));
+        });
+      }
+
+      async function getEncryptionKey() {
+        if (!crypto.subtle) throw new Error('Шифрование недоступно в этом браузере');
+        let salt = await transaction(metaName, 'readonly', store => store.get('salt'));
+        if (!salt) {
+          salt = crypto.getRandomValues(new Uint8Array(16));
+          await transaction(metaName, 'readwrite', store => store.put(salt, 'salt'));
+        }
+        const material = await crypto.subtle.importKey('raw', new TextEncoder().encode('0000'), 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' },
+          material,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      function toBase64(bytes) {
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+        }
+        return btoa(binary);
+      }
+
+      function fromBase64(value) {
+        const binary = atob(value);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      }
+
+      async function encryptRecord(payload) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, new TextEncoder().encode(JSON.stringify(payload)));
+        return { id: crypto.randomUUID(), iv, data, createdAt: Date.now() };
+      }
+
+      async function decryptRecord(record) {
+        const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv }, cryptoKey, record.data);
+        return { id: record.id, createdAt: record.createdAt, ...JSON.parse(new TextDecoder().decode(clear)) };
+      }
+
+      async function persist(payload, id) {
+        const encrypted = await encryptRecord(payload);
+        if (id) encrypted.id = id;
+        await transaction(storeName, 'readwrite', store => store.put(encrypted));
+        return encrypted.id;
+      }
+
+      async function readAll() {
+        const encrypted = await transaction(storeName, 'readonly', store => store.getAll());
+        const result = [];
+        for (const record of encrypted) result.push(await decryptRecord(record));
+        return result.sort((a, b) => b.createdAt - a.createdAt);
+      }
+
+      async function openVault() {
+        calculator.style.visibility = 'hidden';
+        vault.classList.add('open');
+        vault.setAttribute('aria-hidden', 'false');
+        try {
+          await openDatabase();
+          cryptoKey = await getEncryptionKey();
+          records = await readAll();
+          renderGrid();
+        } catch (error) {
+          showNotice(error.message || 'Не удалось открыть хранилище');
+        }
+      }
+
+      function revokeUrls() {
+        objectUrls.forEach(url => URL.revokeObjectURL(url));
+        objectUrls = [];
+      }
+
+      function closeVault() {
+        revokeUrls();
+        records = [];
+        cryptoKey = null;
+        activeRecord = null;
+        editingId = null;
+        deleteArmed = false;
+        editor.classList.remove('open');
+        viewer.classList.remove('open');
+        vault.classList.remove('open');
+        vault.setAttribute('aria-hidden', 'true');
+        calculator.style.visibility = 'visible';
+        notice.textContent = '';
+        clearCalculator();
+      }
+
+      function makeObjectUrl(record) {
+        const bytes = fromBase64(record.bytes);
+        const url = URL.createObjectURL(new Blob([bytes], { type: record.mime || 'application/octet-stream' }));
+        objectUrls.push(url);
+        return url;
+      }
+
+      function renderGrid() {
+        grid.replaceChildren();
+        const filtered = records.filter(record => activeFilter === 'all' || record.kind === activeFilter);
+        for (const record of filtered) {
+          const tile = document.createElement('button');
+          tile.className = 'vault-tile';
+          tile.type = 'button';
+          tile.setAttribute('aria-label', record.name || 'Открыть');
+          if (record.kind === 'photo') {
+            const image = document.createElement('img');
+            image.src = makeObjectUrl(record);
+            image.alt = '';
+            tile.append(image);
+          } else if (record.kind === 'video') {
+            const symbol = document.createElement('span');
+            symbol.className = 'tile-symbol';
+            symbol.textContent = '▶';
+            tile.append(symbol);
+          } else {
+            const wrapper = document.createElement('span');
+            wrapper.className = 'tile-name';
+            wrapper.textContent = record.kind === 'note' ? (record.name || record.text || 'Запись') : (record.name || 'Файл');
+            tile.append(wrapper);
+          }
+          tile.addEventListener('click', () => showRecord(record));
+          grid.append(tile);
+        }
+      }
+
+      function showRecord(record) {
+        revokeUrls();
+        activeRecord = record;
+        deleteArmed = false;
+        document.getElementById('deleteItem').textContent = 'Удалить';
+        const content = document.getElementById('viewerContent');
+        content.replaceChildren();
+        const primary = document.getElementById('viewerPrimary');
+        primary.textContent = record.kind === 'note' ? 'Изменить' : 'Скачать';
+        if (record.kind === 'photo') {
+          const image = document.createElement('img');
+          image.src = makeObjectUrl(record);
+          image.alt = record.name || '';
+          content.append(image);
+        } else if (record.kind === 'video') {
+          const video = document.createElement('video');
+          video.src = makeObjectUrl(record);
+          video.controls = true;
+          video.playsInline = true;
+          content.append(video);
+        } else if (record.kind === 'note') {
+          const text = document.createElement('pre');
+          text.textContent = record.text || '';
+          content.append(text);
+        } else {
+          const name = document.createElement('div');
+          name.className = 'file-name';
+          name.textContent = record.name || 'Файл';
+          content.append(name);
+        }
+        viewer.classList.add('open');
+      }
+
+      function hideViewer() {
+        viewer.classList.remove('open');
+        activeRecord = null;
+        deleteArmed = false;
+        revokeUrls();
+        renderGrid();
+      }
+
+      async function saveFiles(fileList) {
+        try {
+          for (const file of fileList) {
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            const kind = file.type.startsWith('image/') ? 'photo' : file.type.startsWith('video/') ? 'video' : 'file';
+            await persist({
+              kind,
+              name: file.name,
+              mime: file.type || 'application/octet-stream',
+              bytes: toBase64(bytes)
+            });
+          }
+          records = await readAll();
+          renderGrid();
+        } catch (error) {
+          showNotice(error.message || 'Не удалось сохранить файл');
+        }
+      }
+
+      function openEditor(record) {
+        editingId = record ? record.id : null;
+        document.getElementById('noteTitle').value = record ? record.name : '';
+        document.getElementById('noteText').value = record ? record.text : '';
+        viewer.classList.remove('open');
+        editor.classList.add('open');
+        if (!record) document.getElementById('noteTitle').focus();
+      }
+
+      function closeEditor() {
+        editor.classList.remove('open');
+        editingId = null;
+      }
+
+      async function saveNote() {
+        const name = document.getElementById('noteTitle').value.trim();
+        const text = document.getElementById('noteText').value;
+        if (!name && !text.trim()) {
+          showNotice('Пустую запись сохранить нельзя');
+          return;
+        }
+        try {
+          await persist({ kind: 'note', name: name || 'Запись', text }, editingId);
+          records = await readAll();
+          closeEditor();
+          renderGrid();
+        } catch (error) {
+          showNotice(error.message || 'Не удалось сохранить запись');
+        }
+      }
+
+      function downloadRecord(record) {
+        let blob;
+        let filename = record.name || 'Файл';
+        if (record.kind === 'note') {
+          blob = new Blob([record.text || ''], { type: 'text/plain;charset=utf-8' });
+          if (!filename.toLowerCase().endsWith('.txt')) filename += '.txt';
+        } else {
+          blob = new Blob([fromBase64(record.bytes)], { type: record.mime || 'application/octet-stream' });
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function deleteActiveRecord() {
+        if (!activeRecord) return;
+        if (!deleteArmed) {
+          deleteArmed = true;
+          document.getElementById('deleteItem').textContent = 'Удалить?';
+          return;
+        }
+        try {
+          await transaction(storeName, 'readwrite', store => store.delete(activeRecord.id));
+          records = records.filter(record => record.id !== activeRecord.id);
+          hideViewer();
+        } catch (error) {
+          showNotice(error.message || 'Не удалось удалить');
+        }
+      }
+
+      document.getElementById('closeVault').addEventListener('click', closeVault);
+      document.getElementById('tabs').addEventListener('click', event => {
+        const tab = event.target.closest('[data-filter]');
+        if (!tab) return;
+        activeFilter = tab.dataset.filter;
+        document.querySelectorAll('.tab').forEach(item => item.classList.toggle('active', item === tab));
+        revokeUrls();
+        renderGrid();
+      });
+      document.getElementById('chooseFiles').addEventListener('click', () => document.getElementById('fileInput').click());
+      document.getElementById('fileInput').addEventListener('change', event => {
+        if (event.target.files.length) saveFiles(Array.from(event.target.files));
+        event.target.value = '';
+      });
+      document.getElementById('newNote').addEventListener('click', () => openEditor(null));
+      document.getElementById('cancelEditor').addEventListener('click', closeEditor);
+      document.getElementById('cancelEditorText').addEventListener('click', closeEditor);
+      document.getElementById('saveNote').addEventListener('click', saveNote);
+      document.getElementById('saveNoteText').addEventListener('click', saveNote);
+      document.getElementById('backViewer').addEventListener('click', hideViewer);
+      document.getElementById('viewerPrimary').addEventListener('click', () => {
+        if (!activeRecord) return;
+        if (activeRecord.kind === 'note') openEditor(activeRecord);
+        else downloadRecord(activeRecord);
+      });
+      document.getElementById('deleteItem').addEventListener('click', deleteActiveRecord);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && vault.classList.contains('open')) closeVault();
+      });
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
