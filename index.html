@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Калькулятор">
+  <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <title>Калькулятор</title>
@@ -297,8 +298,8 @@
         <button class="icon-button" id="saveNote" aria-label="Сохранить">✓</button>
       </div>
       <div class="editor-fields">
-        <input id="noteTitle" type="text" maxlength="160" aria-label="Название">
-        <textarea id="noteText" aria-label="Текст"></textarea>
+        <input id="noteTitle" type="text" maxlength="160" aria-label="Название" placeholder="Название">
+        <textarea id="noteText" aria-label="Текст" placeholder="Текст"></textarea>
       </div>
       <div class="editor-footer">
         <button class="action-button" id="cancelEditorText">Отмена</button>
@@ -513,8 +514,11 @@
         return new Promise((resolve, reject) => {
           const tx = database.transaction(store, mode);
           const request = action(tx.objectStore(store));
-          request.onsuccess = () => resolve(request.result);
+          let result;
+          request.onsuccess = () => { result = request.result; };
           request.onerror = () => reject(request.error || new Error('Ошибка хранилища'));
+          tx.oncomplete = () => resolve(result);
+          tx.onerror = () => reject(tx.error || new Error('Ошибка хранилища'));
           tx.onabort = () => reject(tx.error || new Error('Операция отменена'));
         });
       }
@@ -803,7 +807,9 @@
       });
 
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').catch(error => {
+          console.error('Не удалось зарегистрировать офлайн-режим', error);
+        });
       }
     })();
   </script>
